@@ -1,6 +1,6 @@
 # FlClash Lite
 
-[FlClash](https://github.com/chen08209/FlClash) 在部分 Android 手机上会出现安装失败。为尝试解决这类问题，FlClash Lite 基于上游源码，**更换 Android 包名并使用独立签名重新构建安装包**，保留上游代理功能，并自动同步上游 Release。
+[FlClash](https://github.com/concord-net/FlClash) 在部分 Android 手机上会出现安装失败。为尝试解决这类问题，FlClash Lite 基于上游源码，**更换 Android 包名并使用独立签名重新构建安装包**，保留上游代理功能，并自动同步上游 Release。
 
 相关背景：[FlClash 安装失败问题](https://huarun.win/articles/flclash-install-failed)。
 

@@ -1,28 +1,24 @@
 diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
+index 5b9c4086..d9c9df89 100644
 --- a/lib/bootstrap.dart
 +++ b/lib/bootstrap.dart
-@@ -15,7 +15,6 @@
- import 'package:fl_clash/models/models.dart';
- import 'package:fl_clash/providers/providers.dart';
+@@ -15,3 +15,2 @@ import 'package:fl_clash/providers/providers.dart';
  import 'package:fl_clash/state.dart';
 -import 'package:fl_clash/views/disclaimer.dart';
  import 'package:fl_clash/views/navigation.dart';
- import 'package:material_ui/material_ui.dart';
- import 'package:flutter/services.dart';
-@@ -175,9 +174,6 @@
-       unawaited(window?.hide());
-     }
+@@ -173,5 +172,2 @@ class Bootstrap {
      await _handleFailedPreference();
 -    if (!await _handlerDisclaimer()) {
 -      return;
 -    }
      await _showCrashRecoveryTip();
-     await _container.read(coreActionProvider.notifier).startCore();
-     if (!_bootDecision.isDegraded) {
-@@ -234,29 +230,6 @@
-     // Saving here would rewrite the preferences file the user just chose to delete.
-     await _container.read(systemActionProvider.notifier).handleExit(false);
-   }
+@@ -243,31 +239,2 @@ class Bootstrap {
+ 
+-  /// Unattended desktop installs, such as a container nobody watches, accept
+-  /// up front: the core only starts after the disclaimer is accepted.
+-  bool get _isDisclaimerAcceptedByEnvironment =>
+-      system.isDesktop &&
+-      Platform.environment['FLCLASH_ACCEPT_DISCLAIMER'] == '1';
 -
 -  /// Android's exit only finishes the activity, so Dart keeps running after
 -  /// [SystemAction.handleExit] returns and must not go on to start the app.
@@ -33,7 +29,8 @@ diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
 -    if (acceptedVersion >= disclaimerVersion) {
 -      return true;
 -    }
--    final isDisclaimerAccepted = await requestDisclaimerConsent();
+-    final isDisclaimerAccepted =
+-        _isDisclaimerAcceptedByEnvironment || await requestDisclaimerConsent();
 -    if (!isDisclaimerAccepted) {
 -      await _container.read(systemActionProvider.notifier).handleExit();
 -      return false;
@@ -47,5 +44,3 @@ diff --git a/lib/bootstrap.dart b/lib/bootstrap.dart
 -    return true;
 -  }
  }
- 
- final bootstrap = Bootstrap();

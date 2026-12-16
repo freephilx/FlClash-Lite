@@ -11,6 +11,7 @@ import subprocess
 import sys
 import urllib.request
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -225,6 +226,27 @@ def signing(source):
     properties.chmod(0o600)
 
 
+def install_ca_bundle(source):
+    ca = source / 'core/Clash.Meta/component/ca/ca-certificates.crt'
+    filename = 'cacert.pem'
+    expected = None
+    if (source / 'concord').is_dir():
+        ca = source / 'concord/assets/ca-certificates.crt'
+        workflow = (source / '.github/workflows/build.yaml').read_text()
+        name = re.search(r'^  CA_BUNDLE: (cacert-[0-9-]+\.pem)$', workflow, re.M)
+        digest = re.search(r'^  CA_BUNDLE_SHA256: ([a-f0-9]{64})$', workflow, re.M)
+        if not name or not digest:
+            raise ValueError('Missing upstream Concord CA bundle pin')
+        filename, expected = name[1], digest[1]
+    with urllib.request.urlopen(f'https://curl.se/ca/{filename}', timeout=60) as response:
+        bundle = response.read()
+    actual = hashlib.sha256(bundle).hexdigest()
+    if bundle.count(b'BEGIN CERTIFICATE') < 100 or (expected and actual != expected):
+        raise ValueError('Invalid CA bundle')
+    ca.write_bytes(bundle)
+    return actual
+
+
 def build(source, output, prerelease=False):
     source, output = Path(source).resolve(), Path(output).resolve()
     metadata = json.loads((source / '.flclashx-source.json').read_text())
@@ -235,18 +257,20 @@ def build(source, output, prerelease=False):
         raise ValueError('Output already contains APKs; choose an empty build output')
     flutter = dependencies(source)
     metadata['pubspec_lock_sha256'] = sha256(source / 'pubspec.lock')
-    ca = source / 'core/Clash.Meta/component/ca/ca-certificates.crt'
-    with urllib.request.urlopen('https://curl.se/ca/cacert.pem', timeout=60) as response:
-        bundle = response.read()
-    if bundle.count(b'BEGIN CERTIFICATE') < 100:
-        raise ValueError('Invalid CA bundle')
-    ca.write_bytes(bundle)
-    metadata['ca_bundle_sha256'] = sha256(ca)
+    metadata['ca_bundle_sha256'] = install_ca_bundle(source)
+    version_args = []
+    if (source / 'concord').is_dir():
+        # Match upstream's release workflow when pubspec still has an older build number.
+        version = re.search(r'^version: (\d+\.\d+\.\d+)\+(\d+)$', (source / 'pubspec.yaml').read_text(), re.M)
+        if not version:
+            raise ValueError('Missing upstream Android version')
+        number = max(int(datetime.now(timezone.utc).strftime('%Y%m%d%H')), int(version[2]) + 1)
+        version_args = ['--build-number', str(number)]
     write_json(source / 'env.json', {'APP_ENV': 'pre' if prerelease else 'stable'})
     try:
         signing(source)
         run([flutter, 'build', 'apk', '--release', '--split-per-abi',
-             '--dart-define-from-file=env.json'], cwd=source)
+             '--dart-define-from-file=env.json', *version_args], cwd=source)
     finally:
         (source / 'android/app/keystore.jks').unlink(missing_ok=True)
         properties = source / 'android/local.properties'

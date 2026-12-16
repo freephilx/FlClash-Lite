@@ -1,4 +1,6 @@
 import copy
+import hashlib
+import io
 import json
 import sys
 import tempfile
@@ -66,7 +68,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(all(path.parent == legacy for path in old))
         self.assertTrue((legacy / 'prepare.py').is_file())
         self.assertEqual(project.patches_for('v0.9.1-pre.1'), old)
-        for tag in ('v0.9.1', 'v0.10.0', 'v1.0.0'):
+        for tag in ('v0.9.6', 'v0.10.0', 'v1.0.0'):
             with self.subTest(tag=tag):
                 patches = project.patches_for(tag)
                 self.assertEqual([path.name for path in patches], [
@@ -95,7 +97,7 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(patches[0].parent, project.ROOT / 'patches')
                 self.assertEqual(patches[1].parent, project.ROOT / 'patches/v0.9.3')
                 self.assertEqual(patches[2].parent, project.ROOT / 'patches/v0.9.3')
-        for tag in ('v0.9.4-pre.1', 'v0.9.4', 'v0.9.5'):
+        for tag in ('v0.9.1', 'v0.9.4-pre.1', 'v0.9.4', 'v0.9.5'):
             with self.subTest(tag=tag):
                 patches = project.patches_for(tag)
                 self.assertEqual([path.name for path in patches], [
@@ -109,6 +111,32 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             project.patches_for('../main')
 
+    def test_previous_stable_patches_keep_their_published_digests(self):
+        for tag in ('v0.9.1', 'v0.9.2', 'v0.9.3', 'v0.9.4', 'v0.9.5'):
+            with self.subTest(tag=tag):
+                record = json.loads((project.ROOT / 'releases' / f'{tag}.json').read_text())
+                self.assertEqual(record['build']['patches'], {
+                    path.name: project.sha256(path) for path in project.patches_for(tag)
+                })
+
+    def test_concord_ca_bundle_must_match_upstream_pin(self):
+        bundle = b'BEGIN CERTIFICATE\n' * 100
+        digest = hashlib.sha256(bundle).hexdigest()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            ca = root / 'concord/assets/ca-certificates.crt'
+            ca.parent.mkdir(parents=True)
+            workflow = root / '.github/workflows/build.yaml'
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text(f'  CA_BUNDLE: cacert-2026-09-25.pem\n  CA_BUNDLE_SHA256: {digest}\n')
+            with patch('urllib.request.urlopen', return_value=io.BytesIO(bundle)) as download:
+                self.assertEqual(project.install_ca_bundle(root), digest)
+                download.assert_called_once_with('https://curl.se/ca/cacert-2026-09-25.pem', timeout=60)
+            with patch('urllib.request.urlopen', return_value=io.BytesIO(bundle + b'changed')):
+                with self.assertRaisesRegex(ValueError, 'Invalid CA bundle'):
+                    project.install_ca_bundle(root)
+            self.assertEqual(ca.read_bytes(), bundle)
+
     def test_original_archived_patches_match_published_release_record(self):
         tag = 'v0.9.0'
         state = json.loads((project.ROOT / 'releases' / f'{tag}.json').read_text())
@@ -120,11 +148,12 @@ class ReleaseTests(unittest.TestCase):
                 ))
 
     def test_android_download_links_use_mirror_without_changing_other_content(self):
-        for tag in ('v0.9.0', 'v0.9.0-beta.1'):
+        for tag, repository in (('v0.9.0', 'chen08209/FlClash'), ('v0.9.0-beta.1', 'chen08209/FlClash'),
+                                ('v0.9.6', 'concord-net/FlClash')):
             with self.subTest(tag=tag):
                 value = upstream_release()
                 value['tag_name'] = tag
-                source = f'https://github.com/{project.config()["upstream_repository"]}'
+                source = f'https://github.com/{repository}'
                 destination = f'https://github.com/{project.config()["destination_repository"]}'
                 buttons = [f'<a href="{source}/releases/download/{tag}/{asset["name"]}">'
                            '<img src="https://img.shields.io/badge/APK-Android-green"></a>'

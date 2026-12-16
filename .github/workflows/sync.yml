@@ -91,7 +91,9 @@ jobs:
         if: steps.plan.outputs.changed == 'true'
         with:
           go-version: ${{ steps.source.outputs.go_version }}
-          cache-dependency-path: .build/source/core/go.sum
+          cache-dependency-path: |
+            .build/source/concord/crates/tsnet/go/go.sum
+            .build/source/core/go.sum
 
       - uses: subosito/flutter-action@v2
         if: steps.plan.outputs.changed == 'true'

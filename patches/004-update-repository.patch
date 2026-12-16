@@ -1,12 +1,9 @@
 diff --git a/lib/common/constant.dart b/lib/common/constant.dart
+index 136b0f38..896a4b23 100644
 --- a/lib/common/constant.dart
 +++ b/lib/common/constant.dart
-@@ -108,7 +108,7 @@
- const systemDnsRecordKey = 'system_dns_record';
- const bootRecordKey = 'boot_record';
- const defaultSystemDnsFallback = '223.5.5.5';
--const repository = 'chen08209/FlClash';
+@@ -143,3 +143,3 @@ const appliedConfigMd5Key = 'applied_config_md5';
+ const hostCredentialKey = 'host_credential';
+-const repository = 'concord-net/FlClash';
 +const repository = 'freephilx/FlClash-Lite';
  const maxMobileWidth = 600;
- const maxLaptopWidth = 840;
- const defaultTestUrl = 'https://www.gstatic.com/generate_204';

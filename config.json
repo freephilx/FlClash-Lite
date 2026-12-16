@@ -1,5 +1,5 @@
 {
-  "upstream_repository": "chen08209/FlClash",
+  "upstream_repository": "concord-net/FlClash",
   "destination_repository": "freephilx/FlClash-Lite",
   "application_id": "com.follow.clash.v1",
   "first_release": "v0.9.0",

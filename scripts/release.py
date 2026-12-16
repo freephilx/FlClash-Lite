@@ -91,8 +91,9 @@ def release_body(release):
     for asset in release['assets']:
         if asset['name'].endswith('.apk'):
             path = f'/releases/download/{release["tag_name"]}/{asset["name"]}'
-            body = body.replace(f'https://github.com/{cfg["upstream_repository"]}{path}',
-                                f'https://github.com/{cfg["destination_repository"]}{path}')
+            for upstream in (cfg['upstream_repository'], 'chen08209/FlClash'):
+                body = body.replace(f'https://github.com/{upstream}{path}',
+                                    f'https://github.com/{cfg["destination_repository"]}{path}')
     return body
 
 
